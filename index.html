@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brainer - Ultimate Study Companion (Frontend Only)</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Load PDF.js library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    
+    <style>
+        /* Custom styles for professional look and feel */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        :root {
+            --sidebar-width: 16rem; /* Tailwind w-64 */
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fc; /* Light background */
+            transition: all 0.3s ease-in-out;
+        }
+        .dark body {
+            background-color: #1a202c; /* Dark background */
+        }
+        /* Custom Scrollbar for a sleek look */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 4px; }
+        .dark ::-webkit-scrollbar-track { background: #2d3748; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+        .dark ::-webkit-scrollbar-thumb { background: #4a5568; }
+
+        /* Animation for Page Transitions */
+        .page-transition {
+            animation: fadeIn 0.4s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Responsive Sidebar Toggle */
+        #sidebar {
+            transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+            transform: translateX(0);
+        }
+        @media (max-width: 768px) {
+            #sidebar {
+                transform: translateX(-100%);
+                position: fixed;
+                z-index: 50;
+                box-shadow: 2px 0 5px rgba(0, 0, 0, 0.1);
+            }
+            .sidebar-open #sidebar {
+                transform: translateX(0);
+            }
+            #main-content {
+                margin-left: 0;
+            }
+        }
+        
+        /* PDF Viewer Styling */
+        #pdf-canvas {
+            display: block;
+            margin: 0 auto; /* Center the canvas */
+            max-width: 100%; /* Ensure responsiveness */
+            height: auto;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Floating Action Button (FAB) Styling */
+        #fab-note-btn {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 50;
+            width: 56px; /* w-14 */
+            height: 56px; /* h-14 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9999px; /* Fully rounded */
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.15);
+            transition: all 0.2s ease-in-out;
+        }
+        #fab-note-btn:hover {
+            transform: translateX(-50%) scale(1.05);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4);
+        }
+        
+        /* Internal Settings Navigation Scrollability */
+        #settings-nav-links {
+            max-height: 40vh; /* Limit height to enable scrolling */
+            overflow-y: auto;
+        }
+        
+        /* Fix for potential horizontal scroll on mobile by ensuring content is constrained */
+        #main-content {
+            overflow-x: hidden;
+            width: 100%;
+        }
+
+    </style>
+</head>
+<body class="antialiased text-gray-800 dark:text-gray-100 transition-colors duration-300">
+
+    <!-- Main Application Container -->
+    <div id="app" class="flex min-h-screen">
+        <!-- Sidebar Menu (w-64) -->
+        <aside id="sidebar" class="w-64 bg-white dark:bg-gray-800 p-4 border-r border-gray-200 dark:border-gray-700 flex flex-col h-screen shadow-lg sm:shadow-none overflow-y-auto">
+            
+            <!-- App Logo: Renamed to Brainer -->
+            <div class="mb-8 flex items-center p-2">
+                <div class="bg-indigo-600 rounded-full p-2 mr-3 shadow-lg">
+                    <i data-lucide="brain" class="w-6 h-6 text-white"></i>
+                </div>
+                <h1 class="text-xl font-extrabold text-indigo-600 dark:text-indigo-400">Brainer</h1>
+            </div>
+
+            <!-- Subject Selection -->
+            <nav id="subject-nav" class="space-y-2 mb-8">
+                <h2 class="text-xs font-semibold uppercase text-gray-500 dark:text-gray-400 px-2 mb-2">Subjects</h2>
+                <!-- Subject buttons will be rendered here by JS -->
+            </nav>
+
+            <!-- Core Features -->
+            <nav class="space-y-1 pb-4 border-b border-gray-200 dark:border-gray-700">
+                <h2 class="text-xs font-semibold uppercase text-gray-500 dark:text-gray-400 px-2 mb-2">Core Features</h2>
+                <a href="#" onclick="navigate('Dashboard'); return false;" class="menu-item data-[page='Dashboard'] bg-indigo-50 text-indigo-700 dark:bg-gray-700 dark:text-indigo-400 flex items-center px-4 py-2 rounded-lg font-medium transition-colors duration-200 hover:bg-indigo-100 dark:hover:bg-gray-700/70" data-page="Dashboard">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5 mr-3"></i> Dashboard
+                </a>
+                <a href="#" onclick="navigate('Quiz'); return false;" class="menu-item flex items-center px-4 py-2 rounded-lg font-medium transition-colors duration-200 hover:bg-gray-100 dark:hover:bg-gray-700" data-page="Quiz">
+                    <i data-lucide="check-circle" class="w-5 h-5 mr-3"></i> Quiz Questions
+                </a>
+                <a href="#" onclick="navigate('Chat'); return false;" class="menu-item flex items-center px-4 py-2 rounded-lg font-medium transition-colors duration-200 hover:bg-gray-100 dark:hover:bg-gray-700" data-page="Chat">
+                    <i data-lucide="bot" class="w-5 h-5 mr-3"></i> AI Tutor Chat
+                </a>
+                <a href="#" onclick="navigate('Notes'); return false;" class="menu-item flex items-center px-4 py-2 rounded-lg font-medium transition-colors duration-200 hover:bg-gray-100 dark:hover:bg-gray-700" data-page="Notes">
+                    <i data-lucide="notebook-pen" class="w-5 h-5 mr-3"></i> My Notes
+                </a>
+                <a href="#" onclick="navigate('PDF'); return false;" class="menu-item flex items-center px-4 py-2 rounded-lg font-medium transition-colors duration-200 hover:bg-gray-100 dark:hover:bg-gray-700" data-page="PDF">
+                    <i data-lucide="file-text" class="w-5 h-5 mr-3"></i> PDF Viewer
+                </a>
+            </nav>
+
+            <!-- Settings and User Info (Fixed to bottom) -->
+            <div class="mt-auto pt-4 border-t border-gray-200 dark:border-gray-700 sticky bottom-0 bg-white dark:bg-gray-800 pb-2">
+                <!-- User ID now shows the persistent local ID -->
+                <div id="user-info" class="text-xs text-gray-500 dark:text-gray-400 mb-2 truncate">User ID: Loading...</div>
+                
+                <button onclick="toggleSidebar();" class="mt-2 w-full flex items-center justify-center px-4 py-2 rounded-lg font-medium bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors duration-200 md:hidden">
+                    Close Menu
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main id="main-content" class="flex-1 p-6 md:p-10 transition-all duration-300">
+            <!-- Header (Search and Utility Menu) -->
+            <header class="sticky top-0 z-40 flex items-center justify-between pt-2 pb-4 mb-8 bg-f7f9fc dark:bg-1a202c">
+                <button onclick="toggleSidebar();" class="p-2 transition-colors duration-200 rounded-lg md:hidden text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700">
+                    <i data-lucide="menu" class="w-6 h-6"></i>
+                </button>
+                
+                <!-- Search Button/Input -->
+                <div class="flex-1 max-w-lg mx-auto">
+                    <div class="relative">
+                        <input id="search-input" type="text" placeholder="Search content, subjects, or notes..." class="w-full py-2 pl-10 pr-4 transition-all duration-200 border rounded-xl shadow-md border-gray-300 dark:border-gray-600 focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white hover:shadow-lg">
+                        <i data-lucide="search" class="absolute w-5 h-5 text-gray-400 transform -translate-y-1/2 left-3 top-1/2"></i>
+                        <div id="search-results" class="absolute z-30 hidden w-full mt-1 overflow-y-auto bg-white border max-h-60 rounded-xl shadow-2xl dark:bg-gray-800 border-gray-200 dark:border-gray-700">
+                            <!-- Search results will be rendered here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Utility Buttons (Settings) -->
+                <div class="flex items-center space-x-3 ml-4">
+                    <!-- Settings Button (Top Right corner) -->
+                    <button onclick="navigate('Settings');" class="flex items-center justify-center p-3 text-sm font-semibold text-gray-600 dark:text-gray-300 transition-all duration-200 bg-gray-100 dark:bg-gray-700 rounded-xl shadow-md hover:bg-gray-200 dark:hover:bg-gray-600">
+                        <i data-lucide="settings" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Dynamic Content View -->
+            <section id="content-view" class="min-h-[70vh] page-transition"></section>
+        </main>
+    </div>
+
+    <!-- Floating Action Button (FAB) for Add Note -->
+    <button id="fab-note-btn" 
+            onclick="handleFabAddNoteClick()" 
+            class="bg-purple-600 text-white hover:bg-purple-700 w-14 h-14">
+        <i data-lucide="plus" class="w-6 h-6 font-extrabold"></i>
+    </button>
+    <!-- End Floating Action Button -->
+
+    <!-- Toast/Notification Area -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
+
+    <script>
+        
+        // --- PDF.js Configuration ---
+        const PDF_WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+        if (typeof pdfjsLib !== 'undefined') {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER_URL;
+        } else {
+             console.error("PDF.js library failed to load.");
+        }
+        
+        // --- Global State and Data ---
+        const appState = {
+            currentPage: 'Dashboard',
+            settingsSubPage: 'Profile', 
+            currentSubject: 'Math',
+            isSidebarOpen: window.innerWidth >= 768,
+            isDarkMode: false,
+            fontSize: 16,
+            userId: 'Loading...', 
+            notes: [], 
+            chatHistory: [
+                { role: 'ai', text: 'Hello! I am Brainer\'s AI Tutor. How can I help you study today?' }
+            ],
+            quizStatus: { active: false, currentQuestionIndex: 0, score: 0, answers: [] },
+            pdf: {
+                doc: null,
+                pageNum: 1,
+                pageRendering: false,
+                pageNumPending: null,
+                url: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf" // Example PDF
+            },
+        };
+
+        const SUBJECTS = ['Math', 'Science', 'History', 'Literature'];
+        
+        // List of all sub-pages inside the Settings view
+        const SETTINGS_PAGES = [
+            { id: 'Profile', icon: 'user-square', name: 'User Profile' },
+            { id: 'General', icon: 'sliders-horizontal', name: 'General Settings' },
+            { id: 'FAQ', icon: 'help-circle', name: 'FAQs' },
+            { id: 'About', icon: 'info', name: 'About Brainer' },
+            { id: 'Terms', icon: 'file-check-2', name: 'Terms & Services' },
+            { id: 'Contact', icon: 'mail', name: 'Contact Us' },
+            { id: 'Projects', icon: 'folder-tree', name: 'Projects View' },
+            { id: 'Developers', icon: 'code', name: 'Developers' },
+        ];
+        
+        // --- Developers Data (Omitted for brevity, kept structure) ---
+        const DEVELOPERS_DATA = { 
+            mainDev: {
+                name: "Peter Damiano", role: "Main Developer & Owner", portfolio: "https://peter-leo-damiano-professional-port.vercel.app/",
+                contact: "+2650987066051", image: "https://i.ibb.co/qFph6X9Q/IMG-3078.jpg", availability: "Available to work on projects, whether as a team or individual.",
+            },
+            assistants: [
+                { name: "Fyson Burton Nagolomwa", image: "https://placehold.co/100x100/5B5B5B/FFFFFF?text=FN" },
+                { name: "Bruno Musunge", image: "https://placehold.co/100x100/A3A3A3/FFFFFF?text=BM" },
+                { name: "Aaron Patrick Mtuwa", image: "https://placehold.co/100x100/9CA3AF/FFFFFF?text=AM" },
+                { name: "Murphy Mapemba", image: "https://placehold.co/100x100/4B5563/FFFFFF?text=MM" },
+                { name: "Alfred Mathewe", image: "https://placehold.co/100x100/374151/FFFFFF?text=AM" },
+                { name: "Francis Rex Kilowe", image: "https://placehold.co/100x100/1F2937/FFFFFF?text=FK" },
+            ]
+        };
+        const QUIZ_QUESTIONS = [
+            { question: "What is the square root of 144?", options: ["10", "12", "14", "16"], answer: "12" },
+            { question: "Who wrote 'To Kill a Mockingbird'?", options: ["Harper Lee", "F. Scott Fitzgerald", "Ernest Hemingway", "Mark Twain"], answer: "Harper Lee" },
+            { question: "What is the chemical symbol for water?", options: ["O2", "H2O", "CO2", "Nacl"], answer: "H2O" },
+            { question: "In what year did the first man walk on the moon?", options: ["1965", "1969", "1971", "1959"], answer: "1969" },
+        ];
+        const MOTIVATIONAL_QUOTES = [ 
+            "The only way to do great work is to love what you do.", 
+            "The future belongs to those who believe in the beauty of their dreams.",
+            "Strive for progress, not perfection.",
+            "Education is the most powerful weapon which you can use to change the world.",
+            "You don't have to be great to start, but you have to start to be great."
+        ];
+        
+        // --- Utility Functions ---
+        function showToast(message, type = 'success') { 
+            const toastContainer = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            let colorClass = '';
+            let icon = 'bell';
+
+            if (type === 'success') {
+                colorClass = 'bg-green-500';
+                icon = 'check-circle';
+            } else if (type === 'error') {
+                colorClass = 'bg-red-500';
+                icon = 'alert-triangle';
+            } else {
+                colorClass = 'bg-blue-500';
+                icon = 'info';
+            }
+
+            toast.className = `${colorClass} text-white px-4 py-3 rounded-xl shadow-lg flex items-center transform transition-all duration-300 translate-x-full opacity-0`;
+            toast.innerHTML = `<i data-lucide="${icon}" class="w-5 h-5 mr-2"></i> ${message}`;
+            toastContainer.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.remove('translate-x-full', 'opacity-0');
+                toast.classList.add('translate-x-0', 'opacity-100');
+            }, 50);
+
+            setTimeout(() => {
+                toast.classList.remove('translate-x-0', 'opacity-100');
+                toast.classList.add('translate-x-full', 'opacity-0');
+                toast.addEventListener('transitionend', () => toast.remove());
+            }, 3000);
+            
+             if (window.lucide) { window.lucide.createIcons(); }
+        }
+        function formatDate(isoString) { 
+             const date = new Date(isoString);
+             return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+
+        // --- AI Chat Feature: Mock API Integration (For demonstration) ---
+        async function sendGeminiRequest(prompt) { 
+            // Mock API call since real API calls are complex in a single-file environment without a backend.
+            // In a real scenario, this would involve the fetch logic previously defined.
+            
+            showToast("Query sent to Brainer AI...", 'info');
+            
+            return new Promise(resolve => {
+                setTimeout(() => {
+                    const mockResponse = `That's a fantastic question about ${appState.currentSubject}! In simple terms, ${prompt.substring(0, 50)}... The key concept here is to focus on **active recall** and practice problems regularly. Let me know if you want a specific example!`;
+                    showToast("Brainer AI response received.", 'success');
+                    resolve(mockResponse);
+                }, 1500); // Simulate network delay
+            });
+        }
+
+
+        // --- LocalStorage Notes Management ---
+        function loadNotesFromStorage() { 
+            try {
+                const storedNotes = localStorage.getItem('userNotes');
+                appState.notes = storedNotes ? JSON.parse(storedNotes) : [];
+                appState.notes.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            } catch (e) {
+                appState.notes = [];
+            }
+        }
+        function saveNotesToStorage() { 
+            localStorage.setItem('userNotes', JSON.stringify(appState.notes));
+        }
+        function addNote(title, content) { 
+            const newNote = {
+                id: crypto.randomUUID(), 
+                title: title || 'Untitled Note',
+                content: content || 'No content.',
+                subject: appState.currentSubject,
+                createdAt: new Date().toISOString(), 
+            };
+            appState.notes.unshift(newNote); 
+            saveNotesToStorage();
+            renderApp();
+            showToast("Note added successfully (saved locally)!");
+            // Clear input fields
+            const titleInput = document.getElementById('note-title');
+            const contentInput = document.getElementById('note-content');
+            if(titleInput) titleInput.value = '';
+            if(contentInput) contentInput.value = '';
+        }
+        function deleteNote(id) { 
+            // Using a mock confirmation dialogue
+            const confirmed = window.confirm("Are you sure you want to delete this note?");
+            if (!confirmed) return;
+            const initialLength = appState.notes.length;
+            appState.notes = appState.notes.filter(note => note.id !== id);
+            if (appState.notes.length < initialLength) {
+                saveNotesToStorage();
+                renderApp();
+                showToast("Note deleted!");
+            }
+        }
+        
+        // --- Handlers for FAB Button & Notes ---
+        
+        function handleFabAddNoteClick() {
+            navigate('Notes');
+            setTimeout(() => {
+                const titleInput = document.getElementById('note-title');
+                if (titleInput) titleInput.focus();
+            }, 300); 
+        }
+
+        function handleAddNoteClick() {
+            const title = document.getElementById('note-title').value;
+            const content = document.getElementById('note-content').value;
+            if (content.trim() === '') {
+                 showToast("Note content cannot be empty!", 'error');
+                 return;
+            }
+            addNote(title, content);
+        }
+
+        // --- PDF Viewer Functions ---
+        function initPdfViewer(url) {
+            const { pdf } = appState;
+            pdf.url = url;
+            pdf.pageNum = 1;
+            pdf.doc = null;
+
+            if (typeof pdfjsLib === 'undefined') {
+                showToast("PDF.js library failed to load.", 'error');
+                return;
+            }
+
+            pdfjsLib.getDocument(pdf.url).promise.then(function(pdfDoc_) {
+                pdf.doc = pdfDoc_;
+                document.getElementById('pdf-total-pages').textContent = pdf.doc.numPages;
+                renderPage(pdf.pageNum);
+            }).catch(function(error) {
+                showToast('Error loading PDF: ' + error.message, 'error');
+                const view = document.getElementById('content-view');
+                if (view) view.innerHTML = `<div class="p-8 text-center text-red-500 dark:text-red-400">Failed to load PDF: ${error.message}</div>`;
+            });
+        }
+
+        function renderPage(num) {
+            const { pdf } = appState;
+            pdf.pageRendering = true;
+            document.getElementById('pdf-current-page').textContent = num;
+            document.getElementById('pdf-loading-status').classList.remove('hidden');
+
+            pdf.doc.getPage(num).then(function(page) {
+                const canvas = document.getElementById('pdf-canvas');
+                if (!canvas) return;
+                
+                // Calculate scale to fit canvas width
+                const containerWidth = document.querySelector('#pdf-viewer-container').clientWidth;
+                const viewport = page.getViewport({ scale: 1 });
+                const scale = containerWidth / viewport.width;
+
+                const scaledViewport = page.getViewport({ scale: scale });
+
+                canvas.height = scaledViewport.height;
+                canvas.width = scaledViewport.width;
+
+                const renderContext = {
+                    canvasContext: canvas.getContext('2d'),
+                    viewport: scaledViewport
+                };
+
+                const renderTask = page.render(renderContext);
+
+                renderTask.promise.then(function() {
+                    pdf.pageRendering = false;
+                    document.getElementById('pdf-loading-status').classList.add('hidden');
+                    if (pdf.pageNumPending !== null) {
+                        renderPage(pdf.pageNumPending);
+                        pdf.pageNumPending = null;
+                    }
+                });
+            });
+            appState.pdf.pageNum = num;
+        }
+
+        function queueRenderPage(num) {
+            const { pdf } = appState;
+            if (pdf.pageRendering) {
+                pdf.pageNumPending = num;
+            } else {
+                renderPage(num);
+            }
+        }
+
+        function onPrevPage() {
+            const { pdf } = appState;
+            if (pdf.pageNum <= 1) return;
+            pdf.pageNum--;
+            queueRenderPage(pdf.pageNum);
+        }
+
+        function onNextPage() {
+            const { pdf } = appState;
+            if (pdf.pageNum >= pdf.doc.numPages) return;
+            pdf.pageNum++;
+            queueRenderPage(pdf.pageNum);
+        }
+
+
+        // --- Core App Logic ---
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const body = document.body;
+            if (window.innerWidth < 768) {
+                body.classList.toggle('sidebar-open');
+                sidebar.classList.toggle('transform');
+                sidebar.classList.toggle('translateX-0');
+            }
+        }
+        
+        function navigate(page) {
+            if (window.innerWidth < 768 && document.body.classList.contains('sidebar-open')) {
+                toggleSidebar(); 
+            }
+            
+            if (appState.currentPage === 'Settings' && page !== 'Settings') {
+                appState.settingsSubPage = 'Profile';
+            }
+            
+            appState.currentPage = page;
+            renderApp();
+        }
+        
+        function navigateSettingsSubPage(subPage) {
+            appState.settingsSubPage = subPage;
+            // Only re-render the content inside the Settings view
+            const subContentArea = document.getElementById('settings-sub-content');
+            if (subContentArea) {
+                subContentArea.innerHTML = renderSettingsSubContent(subPage);
+                if (window.lucide) { window.lucide.createIcons(); }
+            } else {
+                renderApp();
+            }
+        }
+
+        function selectSubject(subject) {
+            appState.currentSubject = subject;
+            appState.quizStatus = { active: false, currentQuestionIndex: 0, score: 0, answers: [] };
+            appState.chatHistory = [{ role: 'ai', text: 'Hello! I am Brainer\'s AI Tutor. How can I help you study today?' }];
+            renderApp();
+            showToast(`Subject changed to ${subject}`, 'success');
+        }
+
+        function applySettings() {
+            document.body.classList.toggle('dark', appState.isDarkMode);
+
+            const mainContent = document.getElementById('main-content');
+            if (mainContent) {
+                mainContent.style.fontSize = `${appState.fontSize}px`;
+            }
+
+            if (window.lucide) {
+                window.lucide.createIcons();
+            }
+        }
+
+        function renderApp() {
+            const view = document.getElementById('content-view');
+            view.classList.remove('page-transition');
+            void view.offsetWidth; 
+            view.classList.add('page-transition');
+
+            // 1. Update Menu Active State
+            document.querySelectorAll('.menu-item').forEach(el => {
+                el.classList.remove('bg-indigo-50', 'text-indigo-700', 'dark:bg-gray-700', 'dark:text-indigo-400');
+                el.classList.add('hover:bg-gray-100', 'dark:hover:bg-gray-700');
+
+                if (el.getAttribute('data-page') === appState.currentPage) {
+                    el.classList.add('bg-indigo-50', 'text-indigo-700', 'dark:bg-gray-700', 'dark:text-indigo-400');
+                    el.classList.remove('hover:bg-gray-100', 'dark:hover:bg-gray-700');
+                }
+            });
+            
+            // 2. Control FAB visibility 
+            const fabBtn = document.getElementById('fab-note-btn');
+            if (fabBtn) {
+                 if (appState.currentPage === 'Dashboard') {
+                    fabBtn.classList.remove('hidden');
+                } else {
+                    fabBtn.classList.add('hidden');
+                }
+            }
+
+
+            // 3. Render Subject Navigation
+            const subjectNav = document.getElementById('subject-nav');
+            subjectNav.innerHTML = `<h2 class="text-xs font-semibold uppercase text-gray-500 dark:text-gray-400 px-2 mb-2">Current Focus</h2>` + SUBJECTS.map(subject => `
+                <a href="#" onclick="selectSubject('${subject}'); return false;" class="flex items-center px-4 py-2 rounded-lg font-medium transition-colors duration-200 ${appState.currentSubject === subject ? 'bg-indigo-200 text-indigo-800 dark:bg-indigo-600 dark:text-white' : 'hover:bg-gray-100 dark:hover:bg-gray-700'}">
+                    <i data-lucide="book-open" class="w-4 h-4 mr-3"></i> ${subject}
+                </a>
+            `).join('');
+
+
+            // 4. Render Main Content based on current page
+            switch (appState.currentPage) {
+                case 'Dashboard':
+                    renderDashboard(view);
+                    break;
+                case 'Quiz':
+                    renderQuiz(view);
+                    break;
+                case 'Chat':
+                    renderChat(view);
+                    break;
+                case 'Notes':
+                    renderNotes(view);
+                    break;
+                case 'PDF':
+                    renderPDF(view);
+                    // Initialize PDF viewer when on the page
+                    if (!appState.pdf.doc) initPdfViewer(appState.pdf.url);
+                    break;
+                case 'Settings':
+                    renderSettings(view);
+                    break;
+                default:
+                    view.innerHTML = `<div class="p-8 text-center text-gray-500 dark:text-gray-400">Page Not Found.</div>`;
+            }
+            
+            if (window.lucide) {
+                window.lucide.createIcons();
+            }
+            
+            applySettings();
+        }
+        
+        // --- Settings Sub-Content Navigation Renderer ---
+        function renderSettingsNavigation(activePage) {
+            return `<div id="settings-nav-links" class="space-y-1 mt-2">` + SETTINGS_PAGES.map(item => `
+                <a href="#" 
+                   onclick="navigateSettingsSubPage('${item.id}'); return false;" 
+                   class="flex items-center px-3 py-2 rounded-lg font-medium transition-colors duration-200 
+                   ${activePage === item.id ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-600 dark:text-white' : 'hover:bg-gray-100 dark:hover:bg-gray-700'}">
+                    <i data-lucide="${item.icon}" class="w-5 h-5 mr-3"></i> ${item.name}
+                </a>
+            `).join('') + `</div>`;
+        }
+        
+        // --- Settings Sub-Content Renderers ---
+        
+        function renderSettingsProfile() {
+             return `
+                <h2 class="text-2xl font-bold mb-4 text-indigo-600 dark:text-indigo-400">User Profile (Pete)</h2>
+                <div class="p-6 bg-indigo-50 dark:bg-gray-700 rounded-xl shadow-inner text-center">
+                    <i data-lucide="user-square" class="w-20 h-20 mb-3 mx-auto text-indigo-500"></i>
+                    <h3 class="text-xl font-bold mb-1">Pete (The AI Learner)</h3>
+                    <p class="text-gray-600 dark:text-gray-400">Default profile for demonstration purposes. This is your local user context.</p>
+                    <div class="mt-4 pt-3 border-t border-indigo-200 dark:border-gray-600">
+                        <p class="text-sm font-mono text-gray-700 dark:text-gray-300 truncate">Local ID: ${appState.userId}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">This ID is saved locally in your browser and ensures your notes persist.</p>
+                    </div>
+                    <button class="mt-4 px-4 py-2 text-sm font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors">Edit Profile (Mock)</button>
+                </div>
+            `;
+        }
+
+        function renderSettingsGeneral() {
+            return `
+                <h2 class="text-2xl font-bold mb-4 text-indigo-600 dark:text-indigo-400">General Application Settings</h2>
+                <div class="space-y-6">
+                    <!-- Dark Mode Toggle -->
+                    <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700 rounded-lg shadow-inner">
+                        <label for="dark-mode-toggle" class="font-medium">Dark Mode</label>
+                        <button id="dark-mode-toggle" 
+                                onclick="toggleDarkMode()"
+                                class="w-14 h-8 flex items-center rounded-full p-1 transition-colors duration-300 ${appState.isDarkMode ? 'bg-indigo-600 justify-end' : 'bg-gray-300 justify-start'}"
+                                >
+                            <div class="w-6 h-6 bg-white rounded-full shadow-md transform transition-transform duration-300"></div>
+                        </button>
+                    </div>
+
+                    <!-- Font Size Slider -->
+                    <div>
+                        <label for="font-size-slider" class="font-medium block mb-2">Content Font Size: ${appState.fontSize}px</label>
+                        <input type="range" id="font-size-slider" 
+                               min="12" max="20" step="1" 
+                               value="${appState.fontSize}" 
+                               oninput="changeFontSize(this.value)"
+                               class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700 accent-indigo-500">
+                        <div class="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-1">
+                            <span>Small (12px)</span>
+                            <span>Large (20px)</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSettingsFAQ() {
+             return `
+                <h2 class="text-2xl font-bold mb-4 text-teal-600 dark:text-teal-400">Frequently Asked Questions</h2>
+                <div class="space-y-6">
+                    <!-- Q1 -->
+                    <div class="p-4 bg-white dark:bg-gray-700 rounded-xl shadow-lg border border-gray-200 dark:border-gray-600">
+                        <h3 class="font-semibold text-lg text-gray-800 dark:text-gray-100">Q: Where is my data (notes, history) stored?</h3>
+                        <p class="text-gray-600 dark:text-gray-400">A: All your personal data, including your notes, chat history, and settings, is stored **locally** in your browser's Local Storage on this specific device. This is a frontend-only application, meaning your data is not synced to a cloud server, ensuring maximum privacy for this prototype.</p>
+                    </div>
+                    <!-- Q2 -->
+                    <div class="p-4 bg-white dark:bg-gray-700 rounded-xl shadow-lg border border-gray-200 dark:border-gray-600">
+                        <h3 class="font-semibold text-lg text-gray-800 dark:text-gray-100">Q: How does the AI Tutor help me learn?</h3>
+                        <p class="text-gray-600 dark:text-gray-400">A: The Brainer AI Tutor is designed to give you instant, context-aware answers to your study questions based on your current subject. It uses advanced models (like Gemini) to provide clear, friendly explanations and examples, acting as your personal, always-available study partner.</p>
+                    </div>
+                    <!-- Q3 -->
+                    <div class="p-4 bg-white dark:bg-gray-700 rounded-xl shadow-lg border border-gray-200 dark:border-gray-600">
+                        <h3 class="font-semibold text-lg text-gray-800 dark:text-gray-100">Q: What is the purpose of the Projects View button?</h3>
+                        <p class="text-gray-600 dark:text-gray-400">A: The Projects View is a conceptual feature designed to manage long-term study goals, group assignments, or complex research projects. In a full version, it would allow task tracking and collaboration, but here it serves as a mock feature placeholder.</p>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderSettingsAbout() {
+             return `
+                <h2 class="text-2xl font-bold mb-4 text-blue-600 dark:text-blue-400">About Brainer</h2>
+                <div class="p-6 bg-white dark:bg-gray-700 rounded-xl shadow-lg border border-gray-200 dark:border-gray-600">
+                    <p class="text-gray-600 dark:text-gray-400 mb-4"><strong>Brainer</strong> is designed as the ultimate conceptual study companion. Our mission is to transform passive learning into active engagement by providing tools for self-assessment, instant tutoring, and highly organized knowledge capture.</p>
+                    
+                    <h3 class="text-xl font-semibold mt-4 mb-2">Core Philosophy</h3>
+                    <p class="text-gray-600 dark:text-gray-400 mb-4">We believe that effective learning comes from personalized feedback and instant access to information. Brainer combines modern AI with intuitive design to help you master complex subjects faster and retain knowledge longer.</p>
+                    
+                    <h3 class="text-xl font-semibold mt-4 mb-2">Key Features at a Glance</h3>
+                    <ul class="list-disc list-inside space-y-1 text-gray-600 dark:text-gray-400">
+                        <li>AI Tutor Chat (powered by advanced LLMs)</li>
+                        <li>Subject-specific Quizzing</li>
+                        <li>Local, persistent Note-taking</li>
+                        <li>Integrated PDF document viewing</li>
+                    </ul>
+                </div>
+            `;
+        }
+        
+        function renderSettingsTerms() {
+             return `
+                <h2 class="text-2xl font-bold mb-4 text-yellow-600 dark:text-yellow-400">Terms and Services (Mock/Prototype)</h2>
+                <div class="p-6 bg-white dark:bg-gray-700 rounded-xl shadow-lg border border-gray-200 dark:border-gray-600">
+                    <h3 class="text-xl font-semibold mb-2">1. Prototype Status & Data Risk</h3>
+                    <p class="text-gray-600 dark:text-gray-400 mb-4">This is a frontend prototype. All data is saved in your browser's local storage and can be cleared by your browser settings (e.g., clearing cache or history). Use this application for educational demonstrations, not for storing highly critical information.</p>
+                    <h3 class="text-xl font-semibold mb-2">2. Educational Use Disclaimer</h3>
+                    <p class="text-gray-600 dark:text-gray-400 mb-4">The content provided by the AI Tutor and quizzes is for study assistance only. Brainer makes no guarantees regarding the accuracy of information and users should always verify critical data with official, academic sources.</p>
+                    <h3 class="text-xl font-semibold mb-2">3. Intellectual Property</h3>
+                    <p class="text-gray-600 dark:text-gray-400">The design, code structure, and name 'Brainer' are the intellectual property of the owner/developer (Peter Damiano) and should not be reproduced or distributed without explicit permission.</p>
+                </div>
+            `;
+        }
+
+        function renderSettingsContact() {
+             return `
+                <h2 class="text-2xl font-bold mb-4 text-pink-600 dark:text-pink-400">Contact the Team</h2>
+                <div class="p-6 bg-white dark:bg-gray-700 rounded-xl shadow-lg border border-gray-200 dark:border-gray-600">
+                    <p class="text-gray-600 dark:text-gray-400 mb-4">For feature requests, bug reports, or professional inquiries related to the Brainer application prototype, please use the contacts below:</p>
+                    <ul class="space-y-3">
+                        <li class="flex items-center"><i data-lucide="mail" class="w-5 h-5 mr-3 text-pink-500"></i> Email (Mock): <span class="ml-2 font-medium">pete.designer@brainer.com</span></li>
+                        <li class="flex items-center"><i data-lucide="phone" class="w-5 h-5 mr-3 text-pink-500"></i> Lead Developer: <span class="ml-2 font-medium">+2650987066051 (Peter D.)</span></li>
+                        <li class="flex items-center"><i data-lucide="map-pin" class="w-5 h-5 mr-3 text-pink-500"></i> Location: <span class="ml-2 font-medium">Lilongwe, Malawi</span></li>
+                    </ul>
+                </div>
+            `;
+        }
+        
+        function renderSettingsProjects() {
+             return `
+                <h2 class="text-2xl font-bold mb-4 text-gray-600 dark:text-gray-400">Projects View (Conceptual)</h2>
+                <div class="p-6 bg-white dark:bg-gray-700 rounded-xl shadow-lg border border-gray-200 dark:border-gray-600">
+                    <p class="text-gray-600 dark:text-gray-400 mb-6">This area is reserved for managing complex, multi-step academic projects. Features would include milestone tracking, shared document links, and team collaboration status.</p>
+                    
+                    <div class="space-y-4">
+                        <div class="p-4 border rounded-lg bg-indigo-50 dark:bg-gray-700/50 flex items-center justify-between">
+                            <div>
+                                <h3 class="font-semibold">History Project: WWII Causes</h3>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">Status: Research Complete, Drafting In Progress</p>
+                            </div>
+                            <i data-lucide="bar-chart-2" class="w-6 h-6 text-indigo-500"></i>
+                        </div>
+                        <div class="p-4 border rounded-lg bg-teal-50 dark:bg-gray-700/50 flex items-center justify-between">
+                            <div>
+                                <h3 class="font-semibold">Science Project: Photosynthesis Experiment</h3>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">Status: Awaiting Data Collection</p>
+                            </div>
+                            <i data-lucide="flask-conical" class="w-6 h-6 text-teal-500"></i>
+                        </div>
+                    </div>
+                    
+                    <button class="mt-6 w-full flex items-center justify-center px-4 py-2 text-sm font-semibold text-white transition-all duration-200 bg-gray-600 rounded-xl hover:bg-gray-700">
+                        <i data-lucide="plus" class="w-4 h-4 mr-2"></i> Create New Project (Mock)
+                    </button>
+                </div>
+            `;
+        }
+        
+        function renderSettingsDevelopers() { 
+            const { mainDev, assistants } = DEVELOPERS_DATA;
+
+            const assistantCards = assistants.map(dev => `
+                <div class="p-4 flex flex-col items-center text-center bg-gray-50 dark:bg-gray-700 rounded-xl shadow-md border border-gray-200 dark:border-gray-600">
+                    <img src="${dev.image}" onerror="this.onerror=null;this.src='https://placehold.co/100x100/A3A3A3/FFFFFF?text=PFP';" alt="${dev.name} Profile" class="w-24 h-24 object-cover rounded-full mb-3 border-4 border-indigo-400">
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-100">${dev.name}</h3>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">Assistant Developer</p>
+                </div>
+            `).join('');
+
+            return `
+                <h2 class="text-2xl font-bold mb-4 text-green-600 dark:text-green-400">Meet the Developers</h2>
+                <p class="mb-6 text-gray-600 dark:text-gray-400">The team is lead by the visionary developer who created this application concept.</p>
+
+                <!-- Main Developer Section (Professional Card) -->
+                <div class="p-6 mb-8 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border-t-4 border-indigo-500">
+                    <div class="flex flex-col md:flex-row items-center md:items-start space-y-4 md:space-y-0 md:space-x-6">
+                        
+                        <img src="${mainDev.image}" onerror="this.onerror=null;this.src='https://placehold.co/100x100/5B5B5B/FFFFFF?text=Main+Dev';" alt="${mainDev.name} Profile" class="w-28 h-28 object-cover rounded-full shadow-xl border-4 border-indigo-500">
+                        
+                        <div class="flex-1 text-center md:text-left">
+                            <h3 class="text-xl font-extrabold text-indigo-600 dark:text-indigo-400">${mainDev.name}</h3>
+                            <p class="text-lg font-medium text-gray-700 dark:text-gray-300 mb-2">${mainDev.role}</p>
+                            
+                            <div class="p-2 mb-3 rounded-lg bg-indigo-50 dark:bg-gray-700/50">
+                                <p class="text-xs italic text-gray-700 dark:text-gray-300">
+                                    <i data-lucide="briefcase" class="inline-block w-4 h-4 mr-2 text-indigo-600"></i>
+                                    ${mainDev.availability}
+                                </p>
+                            </div>
+
+                            <div class="flex flex-wrap gap-3 justify-center md:justify-start">
+                                <a href="${mainDev.portfolio}" target="_blank" class="flex items-center px-3 py-1 text-sm font-semibold text-white transition-all duration-200 bg-teal-600 rounded-lg hover:bg-teal-700 shadow-md">
+                                    <i data-lucide="user" class="w-4 h-4 mr-1"></i> Portfolio
+                                </a>
+                                <a href="tel:${mainDev.contact}" class="flex items-center px-3 py-1 text-sm font-semibold text-gray-800 transition-all duration-200 bg-yellow-400 rounded-lg hover:bg-yellow-500 shadow-md">
+                                    <i data-lucide="phone" class="w-4 h-4 mr-1"></i> Contact
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Assistant Developers Grid -->
+                <h4 class="text-xl font-bold mb-4 text-gray-800 dark:text-gray-100">Assistant Team</h4>
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                    ${assistantCards}
+                </div>
+            `;
+        }
+
+        function renderSettingsSubContent(subPage) {
+            switch (subPage) {
+                case 'Profile':
+                    return renderSettingsProfile();
+                case 'General':
+                    return renderSettingsGeneral();
+                case 'FAQ':
+                    return renderSettingsFAQ();
+                case 'About':
+                    return renderSettingsAbout();
+                case 'Terms':
+                    return renderSettingsTerms();
+                case 'Contact':
+                    return renderSettingsContact();
+                case 'Projects':
+                    return renderSettingsProjects();
+                case 'Developers':
+                    return renderSettingsDevelopers();
+                default:
+                    return renderSettingsProfile(); 
+            }
+        }
+        
+        /** Main Settings Container Renderer */
+        function renderSettings(view) {
+            const subPage = appState.settingsSubPage; 
+            
+            view.innerHTML = `
+                <h1 class="text-3xl font-bold mb-6 text-indigo-700 dark:text-indigo-300">Application Settings & Info</h1>
+                
+                <div class="flex flex-col md:flex-row gap-8">
+                    <!-- Left Side: Settings Navigation (Responsive width: w-full, w-1/3 on desktop) -->
+                    <div class="w-full md:w-1/3 flex-shrink-0 space-y-4 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700">
+                        
+                        <!-- User Profile on Top of the Menu (Pete) -->
+                        <div onclick="navigateSettingsSubPage('Profile')" class="p-3 text-center rounded-lg bg-indigo-50 dark:bg-gray-700 shadow-inner cursor-pointer hover:bg-indigo-100 dark:hover:bg-gray-600 transition-colors">
+                            <i data-lucide="user-square" class="w-8 h-8 mx-auto text-indigo-500"></i>
+                            <p class="font-semibold text-sm">Pete's Profile</p>
+                        </div>
+                        
+                        <h2 class="text-xs font-semibold uppercase text-gray-500 dark:text-gray-400 px-1 pt-2 border-t border-gray-200 dark:border-gray-700">Options & Info</h2>
+
+                        ${renderSettingsNavigation(subPage)}
+
+                    </div>
+                    
+                    <!-- Right Side: Settings Sub-Content (Responsive width: flex-1, w-2/3 on desktop) -->
+                    <div id="settings-sub-content" class="flex-1 w-full p-6 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 min-h-[60vh]">
+                        ${renderSettingsSubContent(subPage)}
+                    </div>
+                </div>
+            `;
+            if (window.lucide) { window.lucide.createIcons(); }
+        }
+
+        // --- View Renderers with Content Enhancement ---
+        function renderDashboard(view) { 
+            const quote = MOTIVATIONAL_QUOTES[Math.floor(Math.random() * MOTIVATIONAL_QUOTES.length)];
+            view.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <!-- Motivation Card -->
+                    <div class="lg:col-span-2 p-8 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border-l-4 border-indigo-500">
+                        <h2 class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mb-4">Welcome back to Brainer, Pete!</h2>
+                        <blockquote class="italic text-gray-700 dark:text-gray-300 border-l-4 border-yellow-500 pl-4">
+                            "${quote}"
+                        </blockquote>
+                        <div class="mt-6 flex gap-4">
+                            <button onclick="navigate('Quiz');" class="flex items-center px-4 py-2 font-semibold text-white transition-all duration-200 bg-indigo-600 rounded-xl shadow-md hover:bg-indigo-700">
+                                <i data-lucide="check-circle" class="w-5 h-5 mr-2"></i> Start Quiz
+                            </button>
+                            <button onclick="navigate('Chat');" class="flex items-center px-4 py-2 font-semibold text-indigo-600 transition-all duration-200 bg-indigo-100 rounded-xl shadow-md hover:bg-indigo-200 dark:bg-gray-700 dark:text-indigo-400">
+                                <i data-lucide="bot" class="w-5 h-5 mr-2"></i> Ask AI Tutor
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Subject Focus Card -->
+                    <div class="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-xl border-t-4 border-teal-500">
+                        <h2 class="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4 flex items-center"><i data-lucide="book" class="w-6 h-6 mr-2 text-teal-500"></i> Current Focus</h2>
+                        <p class="text-4xl font-extrabold text-teal-600 dark:text-teal-400 mb-2">${appState.currentSubject}</p>
+                        <p class="text-sm text-gray-600 dark:text-gray-400">Jump right into core topics, review your latest notes, or start a quiz tailored for this subject.</p>
+                        <button onclick="document.getElementById('subject-nav').scrollIntoView({ behavior: 'smooth' });" class="mt-4 w-full flex items-center justify-center px-4 py-2 text-sm font-semibold text-white transition-all duration-200 bg-teal-600 rounded-xl hover:bg-teal-700">
+                            Change Subject
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Recent Activity / Notes -->
+                <div class="mt-8 p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-xl">
+                    <h2 class="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4">Recent Notes (${appState.notes.length})</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        ${appState.notes.slice(0, 3).map(note => `
+                            <div class="p-4 bg-gray-50 dark:bg-gray-700 rounded-lg shadow-inner">
+                                <p class="text-xs font-medium text-indigo-500 mb-1">${note.subject}</p>
+                                <h3 class="font-semibold truncate text-gray-800 dark:text-gray-100">${note.title}</h3>
+                                <p class="text-sm text-gray-500 dark:text-gray-400 truncate">${note.content}</p>
+                                <p class="text-xs text-gray-400 mt-2">${formatDate(note.createdAt)}</p>
+                            </div>
+                        `).join('') || '<p class="text-gray-500 dark:text-gray-400 lg:col-span-3">No recent notes found. Click the + button to quickly add a thought!</p>'}
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderQuiz(view) {
+            // Mock quiz interface
+            view.innerHTML = `
+                <h1 class="text-3xl font-bold mb-6 text-indigo-700 dark:text-indigo-300">Quiz Corner: ${appState.currentSubject}</h1>
+                <div class="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-xl min-h-[50vh]">
+                    
+                    ${appState.quizStatus.active ? `
+                        <div class="text-center mb-6">
+                            <span class="text-lg font-medium text-gray-600 dark:text-gray-400">Question <span class="text-2xl font-bold text-indigo-600">${appState.quizStatus.currentQuestionIndex + 1}</span> of ${QUIZ_QUESTIONS.length}</span>
+                        </div>
+                        <h2 class="text-xl font-semibold mb-6 p-4 bg-indigo-50 dark:bg-gray-700 rounded-lg shadow-inner">
+                            ${QUIZ_QUESTIONS[appState.quizStatus.currentQuestionIndex].question}
+                        </h2>
+                        <div class="space-y-4">
+                            ${QUIZ_QUESTIONS[appState.quizStatus.currentQuestionIndex].options.map(option => `
+                                <button onclick="selectAnswer('${option}')" class="w-full text-left p-3 border border-indigo-200 dark:border-gray-600 rounded-xl hover:bg-indigo-100 dark:hover:bg-gray-700 transition-colors font-medium">
+                                    ${option}
+                                </button>
+                            `).join('')}
+                        </div>
+                    ` : `
+                        <div class="text-center py-12">
+                            <i data-lucide="cpu" class="w-16 h-16 mx-auto mb-4 text-indigo-500"></i>
+                            <h2 class="text-2xl font-bold mb-3">Test Your Knowledge in ${appState.currentSubject}</h2>
+                            <p class="text-gray-600 dark:text-gray-400 mb-6">This quick quiz will cover ${QUIZ_QUESTIONS.length} essential facts. Good luck!</p>
+                            <button onclick="startQuiz()" class="px-8 py-3 text-lg font-semibold text-white bg-teal-600 rounded-xl hover:bg-teal-700 transition-colors shadow-lg">
+                                Begin Quiz
+                            </button>
+                        </div>
+                    `}
+                    
+                    <div id="quiz-feedback" class="mt-6 text-center text-lg font-bold"></div>
+                </div>
+            `;
+
+            // Quiz logic (simplified)
+            window.startQuiz = () => {
+                appState.quizStatus = { active: true, currentQuestionIndex: 0, score: 0, answers: [] };
+                renderApp();
+            };
+            window.selectAnswer = (selectedOption) => {
+                const currentQ = QUIZ_QUESTIONS[appState.quizStatus.currentQuestionIndex];
+                const isCorrect = currentQ.answer === selectedOption;
+                
+                appState.quizStatus.answers.push({ question: currentQ.question, selected: selectedOption, correct: currentQ.answer, isCorrect: isCorrect });
+                if (isCorrect) {
+                    appState.quizStatus.score++;
+                    document.getElementById('quiz-feedback').innerHTML = '<span class="text-green-600 dark:text-green-400">Correct! Great job.</span>';
+                } else {
+                    document.getElementById('quiz-feedback').innerHTML = `<span class="text-red-600 dark:text-red-400">Incorrect. The answer was: ${currentQ.answer}</span>`;
+                }
+                
+                setTimeout(() => {
+                    appState.quizStatus.currentQuestionIndex++;
+                    if (appState.quizStatus.currentQuestionIndex < QUIZ_QUESTIONS.length) {
+                        renderApp();
+                    } else {
+                        showQuizResults(view);
+                    }
+                }, 1000);
+            };
+            window.showQuizResults = (targetView) => {
+                targetView.innerHTML = `
+                    <h1 class="text-3xl font-bold mb-6 text-indigo-700 dark:text-indigo-300">Quiz Results: ${appState.currentSubject}</h1>
+                    <div class="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-xl text-center">
+                        <div class="p-8 inline-block bg-indigo-100 dark:bg-gray-700 rounded-full mb-6">
+                            <i data-lucide="award" class="w-16 h-16 text-indigo-500"></i>
+                        </div>
+                        <h2 class="text-3xl font-extrabold mb-2">You scored: ${appState.quizStatus.score} / ${QUIZ_QUESTIONS.length}</h2>
+                        <p class="text-xl text-gray-600 dark:text-gray-400 mb-6">${appState.quizStatus.score > QUIZ_QUESTIONS.length / 2 ? 'Excellent work, your knowledge is strong!' : 'Keep reviewing, practice makes perfect!'}</p>
+                        
+                        <div class="mt-8 text-left space-y-3">
+                            <h3 class="text-lg font-semibold border-b pb-2 text-indigo-600 dark:text-indigo-400">Detailed Review:</h3>
+                            ${appState.quizStatus.answers.map(ans => `
+                                <div class="p-3 rounded-lg ${ans.isCorrect ? 'bg-green-50 dark:bg-green-900/50' : 'bg-red-50 dark:bg-red-900/50'}">
+                                    <p class="font-medium">${ans.question}</p>
+                                    <p class="text-sm ${ans.isCorrect ? 'text-green-600' : 'text-red-600'}">Your Answer: ${ans.selected} ${ans.isCorrect ? '(Correct)' : `(Wrong, Correct: ${ans.correct})`}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                        
+                        <button onclick="navigate('Quiz')" class="mt-8 px-6 py-2 text-lg font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 transition-colors">
+                            Restart Quiz
+                        </button>
+                    </div>
+                `;
+                 if (window.lucide) { window.lucide.createIcons(); }
+            };
+        }
+
+        function renderChat(view) { 
+            // Mock chat UI with real interaction logic
+            view.innerHTML = `
+                <h1 class="text-3xl font-bold mb-6 text-indigo-700 dark:text-indigo-300">Brainer AI Tutor: ${appState.currentSubject}</h1>
+                <div class="flex flex-col h-[70vh] bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-4">
+                    <!-- Chat Messages -->
+                    <div id="chat-messages" class="flex-1 overflow-y-auto space-y-4 p-4 border-b border-gray-200 dark:border-gray-700">
+                        ${appState.chatHistory.map(msg => `
+                            <div class="flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}">
+                                <div class="max-w-xs sm:max-w-md p-3 rounded-xl shadow-md ${msg.role === 'user' 
+                                    ? 'bg-indigo-500 text-white rounded-br-none' 
+                                    : 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-tl-none'}">
+                                    <p class="font-medium">${msg.text}</p>
+                                    ${msg.role === 'ai' ? `<p class="text-xs mt-1 text-indigo-300 dark:text-indigo-400">AI Tutor</p>` : ''}
+                                </div>
+                            </div>
+                        `).join('')}
+                        <div id="loading-indicator" class="hidden justify-start">
+                             <div class="p-3 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-xl rounded-tl-none">
+                                <span class="animate-pulse">Brainer is typing...</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chat Input -->
+                    <div class="pt-4 flex space-x-3">
+                        <input type="text" id="chat-input" placeholder="Ask a question about ${appState.currentSubject}..." class="flex-1 py-3 px-4 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white" onkeydown="if(event.key === 'Enter') handleChatSend()">
+                        <button onclick="handleChatSend()" class="px-6 py-3 font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 transition-colors shadow-lg">
+                            <i data-lucide="send" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            // Auto-scroll to bottom
+            const chatMessages = document.getElementById('chat-messages');
+            if (chatMessages) {
+                 chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+
+            // Chat send logic
+            window.handleChatSend = async () => {
+                const input = document.getElementById('chat-input');
+                const userText = input.value.trim();
+                if (!userText) return;
+
+                // 1. Add user message
+                appState.chatHistory.push({ role: 'user', text: userText });
+                input.value = '';
+                renderApp(); 
+                
+                // 2. Show loading indicator and scroll
+                const loadingIndicator = document.getElementById('loading-indicator');
+                if (loadingIndicator) loadingIndicator.classList.remove('hidden');
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+
+                // 3. Get AI response (using mock/simulated API)
+                const aiResponse = await sendGeminiRequest(userText);
+                
+                // 4. Hide loading indicator and add AI response
+                if (loadingIndicator) loadingIndicator.classList.add('hidden');
+                appState.chatHistory.push({ role: 'ai', text: aiResponse });
+                
+                renderApp();
+            };
+        }
+        
+        function renderNotes(view) {
+            view.innerHTML = `
+                <h1 class="text-3xl font-bold mb-6 text-indigo-700 dark:text-indigo-300">My Notes: ${appState.currentSubject}</h1>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Column 1: Add Note Form -->
+                    <div class="md:col-span-1 p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-xl min-h-fit sticky top-28">
+                        <h2 class="text-xl font-bold mb-4 flex items-center"><i data-lucide="sticky-note" class="w-5 h-5 mr-2 text-indigo-500"></i> Create a New Note</h2>
+                        <div class="space-y-4">
+                            <div>
+                                <label for="note-title" class="block text-sm font-medium mb-1">Title (Optional)</label>
+                                <input type="text" id="note-title" placeholder="E.g., Key concepts of the Renaissance" class="w-full py-2 px-3 border rounded-lg dark:bg-gray-700 dark:border-gray-600">
+                            </div>
+                            <div>
+                                <label for="note-content" class="block text-sm font-medium mb-1">Content (Required)</label>
+                                <textarea id="note-content" rows="6" placeholder="Start typing your notes here..." class="w-full py-2 px-3 border rounded-lg dark:bg-gray-700 dark:border-gray-600"></textarea>
+                            </div>
+                            <button onclick="handleAddNoteClick()" class="w-full py-2 font-semibold text-white bg-teal-600 rounded-xl hover:bg-teal-700 transition-colors shadow-lg">
+                                Save Note
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Column 2 & 3: Notes List -->
+                    <div class="md:col-span-2 space-y-4">
+                        <h2 class="text-xl font-bold mb-4 text-gray-800 dark:text-gray-100">All Notes (${appState.notes.length})</h2>
+                        ${appState.notes.map(note => `
+                            <div class="p-4 bg-gray-50 dark:bg-gray-700 rounded-xl shadow-md border-l-4 border-indigo-500 flex justify-between items-start">
+                                <div class="flex-1 pr-4">
+                                    <h3 class="font-bold text-lg text-gray-800 dark:text-gray-100">${note.title}</h3>
+                                    <p class="text-sm text-indigo-500 mb-2">${note.subject} | ${formatDate(note.createdAt)}</p>
+                                    <p class="text-gray-600 dark:text-gray-400 whitespace-pre-wrap">${note.content}</p>
+                                </div>
+                                <button onclick="deleteNote('${note.id}')" class="p-2 text-red-500 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-full transition-colors">
+                                    <i data-lucide="trash-2" class="w-5 h-5"></i>
+                                </button>
+                            </div>
+                        `).join('') || `
+                            <div class="p-8 text-center bg-white dark:bg-gray-800 rounded-xl shadow-xl">
+                                <i data-lucide="inbox" class="w-12 h-12 mx-auto mb-3 text-gray-400"></i>
+                                <p class="text-gray-500 dark:text-gray-400">You haven't added any notes yet. Use the form to the left to capture your thoughts!</p>
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderPDF(view) {
+            view.innerHTML = `
+                <h1 class="text-3xl font-bold mb-6 text-indigo-700 dark:text-indigo-300">PDF Document Viewer</h1>
+                <div class="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-xl">
+                    <div class="mb-4 flex flex-col sm:flex-row items-center justify-between space-y-3 sm:space-y-0 p-3 bg-gray-50 dark:bg-gray-700 rounded-xl shadow-inner">
+                        <!-- Controls -->
+                        <div class="flex items-center space-x-3">
+                            <button onclick="onPrevPage()" class="px-3 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50">
+                                <i data-lucide="chevron-left" class="w-5 h-5"></i> Prev
+                            </button>
+                            <span class="font-medium">
+                                Page: <span id="pdf-current-page">${appState.pdf.pageNum}</span> / <span id="pdf-total-pages">--</span>
+                            </span>
+                            <button onclick="onNextPage()" class="px-3 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50">
+                                Next <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                        
+                        <!-- Status/Input -->
+                        <div class="flex items-center space-x-2">
+                             <div id="pdf-loading-status" class="flex items-center text-sm text-yellow-600 dark:text-yellow-400 hidden">
+                                <i data-lucide="loader-2" class="w-4 h-4 mr-1 animate-spin"></i> Loading...
+                            </div>
+                            <input type="text" id="pdf-url-input" value="${appState.pdf.url}" placeholder="Paste PDF URL here" class="py-2 px-3 text-sm border rounded-lg dark:bg-gray-600 dark:border-gray-500 w-48 sm:w-64">
+                            <button onclick="initPdfViewer(document.getElementById('pdf-url-input').value)" class="px-3 py-2 text-sm font-semibold text-white bg-teal-600 rounded-lg hover:bg-teal-700 transition-colors">
+                                Load
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- PDF Rendering Area -->
+                    <div id="pdf-viewer-container" class="overflow-x-auto overflow-y-hidden max-w-full">
+                        <canvas id="pdf-canvas" class="shadow-lg"></canvas>
+                    </div>
+                </div>
+            `;
+            // Re-initialize PDF on render to handle dynamic content
+            if (appState.pdf.doc) {
+                renderPage(appState.pdf.pageNum);
+            } else {
+                 // Initial load happens in renderApp() if not loaded
+            }
+        }
+
+
+        // --- Initialization ---
+
+        function toggleDarkMode() {
+            appState.isDarkMode = !appState.isDarkMode;
+            localStorage.setItem('darkMode', appState.isDarkMode);
+            applySettings();
+        }
+
+        function changeFontSize(size) {
+            appState.fontSize = parseInt(size, 10);
+            localStorage.setItem('fontSize', appState.fontSize);
+            applySettings();
+            navigateSettingsSubPage('General'); 
+        }
+
+        function initApp() {
+            // 1. Load Settings
+            appState.isDarkMode = localStorage.getItem('darkMode') === 'true';
+            appState.fontSize = parseInt(localStorage.getItem('fontSize') || '16', 10);
+            applySettings();
+
+            // 2. Initialize User ID from localStorage 
+            appState.userId = localStorage.getItem('localUserId');
+            if (!appState.userId) {
+                appState.userId = crypto.randomUUID();
+                localStorage.setItem('localUserId', appState.userId);
+            }
+            const userInfo = document.getElementById('user-info');
+            if (userInfo) {
+                userInfo.textContent = `User ID: ${appState.userId.substring(0, 10)}... (Local)`;
+            }
+
+            // 3. Load Notes from localStorage
+            loadNotesFromStorage();
+
+            // 4. Set up Search Listener (Placeholder)
+            document.getElementById('search-input').addEventListener('input', (e) => {
+                 // Add search logic here
+            });
+            
+            // 5. Hide search results when clicking outside (Placeholder)
+            document.addEventListener('click', (e) => {
+                const searchInput = document.getElementById('search-input');
+                const searchResults = document.getElementById('search-results');
+                if (searchResults && !searchResults.contains(e.target) && e.target !== searchInput) {
+                    searchResults.classList.add('hidden');
+                }
+            });
+            
+            // 6. Initial Render
+            renderApp();
+        }
+
+        // Start the application
+        window.addEventListener('load', initApp);
+        // Also handle window resize for PDF responsiveness
+        window.addEventListener('resize', () => {
+             if (appState.currentPage === 'PDF' && appState.pdf.doc) {
+                renderPage(appState.pdf.pageNum);
+            }
+        });
+
+    </script>
+</body>
+</html>
